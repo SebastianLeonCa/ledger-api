@@ -3,6 +3,7 @@ package com.sebastianleon.ledger.common.error;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -82,6 +84,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       WebRequest request) {
     ProblemDetail problem =
         Problems.of(ErrorCode.METHOD_NOT_ALLOWED, "Method " + ex.getMethod() + " not allowed");
+    return ResponseEntity.status(problem.getStatus()).headers(headers).body(problem);
+  }
+
+  /** Path o query param con tipo inválido, p. ej. un id que no es UUID. */
+  @Override
+  protected ResponseEntity<Object> handleTypeMismatch(
+      TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    String name = ex.getPropertyName() == null ? "parameter" : ex.getPropertyName();
+    ProblemDetail problem = Problems.of(ErrorCode.MALFORMED_REQUEST, "Invalid value for " + name);
+    return ResponseEntity.status(problem.getStatus()).headers(headers).body(problem);
+  }
+
+  /** Falta un header o un parámetro obligatorio. */
+  @Override
+  protected ResponseEntity<Object> handleServletRequestBindingException(
+      ServletRequestBindingException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    ProblemDetail problem =
+        Problems.of(ErrorCode.MALFORMED_REQUEST, "Missing required header or parameter");
     return ResponseEntity.status(problem.getStatus()).headers(headers).body(problem);
   }
 

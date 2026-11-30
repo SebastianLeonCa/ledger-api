@@ -16,6 +16,16 @@ public enum ErrorCode {
   INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid credentials"),
   INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid refresh token"),
   EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "Email already registered"),
+  IDEMPOTENCY_KEY_REQUIRED(HttpStatus.BAD_REQUEST, "Idempotency-Key header required"),
+  INVALID_CURSOR(HttpStatus.BAD_REQUEST, "Invalid cursor"),
+  ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Account not found"),
+  ACCOUNT_ALREADY_EXISTS(HttpStatus.CONFLICT, "Account already exists"),
+  ACCOUNT_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Account inactive"),
+  UNSUPPORTED_CURRENCY(HttpStatus.UNPROCESSABLE_ENTITY, "Unsupported currency"),
+  CURRENCY_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "Currency mismatch"),
+  INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient funds"),
+  SAME_ACCOUNT(HttpStatus.UNPROCESSABLE_ENTITY, "Same account"),
+  DEPOSIT_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Deposit limit exceeded"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
   private final HttpStatus status;

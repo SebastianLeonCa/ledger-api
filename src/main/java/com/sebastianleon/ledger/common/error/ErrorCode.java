@@ -11,6 +11,11 @@ public enum ErrorCode {
   MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "Malformed request"),
   RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Resource not found"),
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Unauthorized"),
+  FORBIDDEN(HttpStatus.FORBIDDEN, "Forbidden"),
+  INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid credentials"),
+  INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid refresh token"),
+  EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "Email already registered"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
   private final HttpStatus status;

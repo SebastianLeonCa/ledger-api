@@ -40,6 +40,12 @@ class HealthEndpointIT {
 
   @Test
   void unknownProtectedRouteRequiresAuthentication() {
-    given().when().get("/api/v1/does-not-exist").then().statusCode(401);
+    given()
+        .when()
+        .get("/api/v1/does-not-exist")
+        .then()
+        .statusCode(401)
+        .contentType("application/problem+json")
+        .body("code", equalTo("UNAUTHORIZED"));
   }
 }

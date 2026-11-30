@@ -4,6 +4,9 @@ import com.sebastianleon.ledger.security.hmac.ApiClientService;
 import com.sebastianleon.ledger.security.hmac.HmacAuthenticationFilter;
 import com.sebastianleon.ledger.security.hmac.HmacProperties;
 import com.sebastianleon.ledger.security.hmac.NonceStore;
+import com.sebastianleon.ledger.security.ratelimit.RateLimitFilter;
+import com.sebastianleon.ledger.security.ratelimit.RateLimitProperties;
+import io.github.bucket4j.distributed.proxy.ProxyManager;
 import java.time.Clock;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -21,7 +24,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * API stateless: cada request se autentica con un JWT ({@code Authorization: Bearer}) o con una
  * firma HMAC (api_clients). Solo health y los endpoints de auth son públicos.
  *
- * <p>Orden de filtros: HMAC → JWT → autorización.
+ * <p>Orden de filtros: HMAC → JWT → rate limit (necesita saber quién es el usuario) → autorización.
  */
 @Configuration
 public class SecurityConfig {
@@ -32,7 +35,10 @@ public class SecurityConfig {
 
   @Bean
   SecurityFilterChain securityFilterChain(
-      HttpSecurity http, ProblemSecurityHandler problems, HmacAuthenticationFilter hmacFilter)
+      HttpSecurity http,
+      ProblemSecurityHandler problems,
+      HmacAuthenticationFilter hmacFilter,
+      RateLimitFilter rateLimitFilter)
       throws Exception {
     return http.csrf(csrf -> csrf.disable()) // sin cookies de sesión no hay CSRF que proteger
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -50,6 +56,7 @@ public class SecurityConfig {
                 .accessDeniedHandler(problems))
         .exceptionHandling(e -> e.authenticationEntryPoint(problems).accessDeniedHandler(problems))
         .addFilterBefore(hmacFilter, BearerTokenAuthenticationFilter.class)
+        .addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class)
         .build();
   }
 
@@ -63,6 +70,14 @@ public class SecurityConfig {
     return new HmacAuthenticationFilter(clients, nonces, props, clock, problems);
   }
 
+  @Bean
+  RateLimitFilter rateLimitFilter(
+      ProxyManager<String> rateLimitBuckets,
+      RateLimitProperties props,
+      ProblemSecurityHandler problems) {
+    return new RateLimitFilter(rateLimitBuckets, props, problems);
+  }
+
   /**
    * Spring Boot registra todo bean de tipo Filter en el contenedor de servlets. Estos dos solo
    * deben correr dentro de la cadena de Spring Security (en el orden de arriba), no también por
@@ -73,6 +88,13 @@ public class SecurityConfig {
       HmacAuthenticationFilter filter) {
     FilterRegistrationBean<HmacAuthenticationFilter> registration =
         new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
+  FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+    FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
     registration.setEnabled(false);
     return registration;
   }

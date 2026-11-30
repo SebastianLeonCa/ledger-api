@@ -22,3 +22,8 @@ ledger:
     public-key: ${JWT_PUBLIC_KEY:}
     private-key: ${JWT_PRIVATE_KEY:}
     allow-ephemeral-keys: true
+  hmac:
+    encryption-key: ${HMAC_SECRET_ENCRYPTION_KEY:}
+
+# Lee .env (ignorado por git) para la clave AES local. Créalo con scripts/generate-dev-keys.sh.
+spring.config.import: optional:file:.env[.properties]

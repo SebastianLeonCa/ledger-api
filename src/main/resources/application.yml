@@ -1,0 +1,32 @@
+# Configuración común a todos los perfiles. La conexión a Postgres y Redis se define
+# por perfil: local (defaults de docker-compose), test (Testcontainers) y prod (solo env vars).
+spring:
+  application:
+    name: ledger-api
+  profiles:
+    default: local
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

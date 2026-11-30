@@ -1,0 +1,4 @@
+# Perfil test: la conexión a Postgres y Redis la inyecta Testcontainers (@ServiceConnection).
+spring:
+  flyway:
+    clean-disabled: true

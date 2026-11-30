@@ -26,6 +26,13 @@ public enum ErrorCode {
   INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient funds"),
   SAME_ACCOUNT(HttpStatus.UNPROCESSABLE_ENTITY, "Same account"),
   DEPOSIT_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Deposit limit exceeded"),
+  IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency key reused"),
+  REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "Request in progress"),
+  INVALID_SIGNATURE(HttpStatus.UNAUTHORIZED, "Invalid signature"),
+  SIGNATURE_EXPIRED(HttpStatus.UNAUTHORIZED, "Signature expired"),
+  REPLAYED_REQUEST(HttpStatus.UNAUTHORIZED, "Replayed request"),
+  API_CLIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "API client not found"),
+  RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
   private final HttpStatus status;

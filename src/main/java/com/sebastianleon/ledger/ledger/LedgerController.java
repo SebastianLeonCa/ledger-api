@@ -6,12 +6,15 @@ import com.sebastianleon.ledger.ledger.dto.DepositResponse;
 import com.sebastianleon.ledger.ledger.dto.TransactionPage;
 import com.sebastianleon.ledger.ledger.dto.TransferRequest;
 import com.sebastianleon.ledger.ledger.dto.TransferResponse;
-import com.sebastianleon.ledger.security.IdempotencyKey;
+import com.sebastianleon.ledger.security.CurrentUser;
+import com.sebastianleon.ledger.security.idempotency.IdempotencyKey;
+import com.sebastianleon.ledger.security.idempotency.IdempotencyService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -29,57 +31,73 @@ class LedgerController {
   private final DepositService depositService;
   private final TransferService transferService;
   private final TransactionHistoryService historyService;
+  private final IdempotencyService idempotency;
 
   LedgerController(
       DepositService depositService,
       TransferService transferService,
-      TransactionHistoryService historyService) {
+      TransactionHistoryService historyService,
+      IdempotencyService idempotency) {
     this.depositService = depositService;
     this.transferService = transferService;
     this.historyService = historyService;
+    this.idempotency = idempotency;
   }
 
+  /** La respuesta sale de IdempotencyService: la misma en el primer intento y en los reintentos. */
   @PostMapping("/accounts/{accountId}/deposits")
-  @ResponseStatus(HttpStatus.CREATED)
-  DepositResponse deposit(
-      @AuthenticationPrincipal Jwt jwt,
+  ResponseEntity<String> deposit(
+      Authentication authentication,
+      HttpServletRequest http,
       @RequestHeader(value = IdempotencyKey.HEADER, required = false) String idempotencyKey,
       @PathVariable UUID accountId,
       @Valid @RequestBody DepositRequest request) {
-    IdempotencyKey.require(idempotencyKey); // la deduplicación llega en el sprint 3
-    return DepositResponse.from(
-        depositService.deposit(
-            userId(jwt), accountId, request.amount(), request.currency(), request.description()));
+    UUID userId = CurrentUser.id(authentication);
+    return idempotency.execute(
+        userId,
+        IdempotencyKey.require(idempotencyKey),
+        idempotency.fingerprint(http.getMethod(), http.getRequestURI(), request),
+        HttpStatus.CREATED,
+        () ->
+            DepositResponse.from(
+                depositService.deposit(
+                    userId,
+                    accountId,
+                    request.amount(),
+                    request.currency(),
+                    request.description())));
   }
 
   @PostMapping("/transfers")
-  @ResponseStatus(HttpStatus.CREATED)
-  TransferResponse transfer(
-      @AuthenticationPrincipal Jwt jwt,
+  ResponseEntity<String> transfer(
+      Authentication authentication,
+      HttpServletRequest http,
       @RequestHeader(value = IdempotencyKey.HEADER, required = false) String idempotencyKey,
       @Valid @RequestBody TransferRequest request) {
-    IdempotencyKey.require(idempotencyKey);
-    return TransferResponse.from(
-        transferService.transfer(
-            userId(jwt),
-            new TransferCommand(
-                request.fromAccountId(),
-                request.toAccountId(),
-                request.amount(),
-                request.currency(),
-                request.description())));
+    UUID userId = CurrentUser.id(authentication);
+    return idempotency.execute(
+        userId,
+        IdempotencyKey.require(idempotencyKey),
+        idempotency.fingerprint(http.getMethod(), http.getRequestURI(), request),
+        HttpStatus.CREATED,
+        () ->
+            TransferResponse.from(
+                transferService.transfer(
+                    userId,
+                    new TransferCommand(
+                        request.fromAccountId(),
+                        request.toAccountId(),
+                        request.amount(),
+                        request.currency(),
+                        request.description()))));
   }
 
   @GetMapping("/accounts/{accountId}/transactions")
   TransactionPage history(
-      @AuthenticationPrincipal Jwt jwt,
+      Authentication authentication,
       @PathVariable UUID accountId,
       @RequestParam(required = false) String cursor,
       @RequestParam(required = false) Integer limit) {
-    return historyService.history(userId(jwt), accountId, cursor, limit);
-  }
-
-  private static UUID userId(Jwt jwt) {
-    return UUID.fromString(jwt.getSubject());
+    return historyService.history(CurrentUser.id(authentication), accountId, cursor, limit);
   }
 }

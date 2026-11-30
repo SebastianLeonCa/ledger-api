@@ -6,3 +6,8 @@ spring:
 ledger:
   jwt:
     allow-ephemeral-keys: true
+  hmac:
+    allow-ephemeral-encryption-key: true
+  rate-limit:
+    # Muchos tests hacen login desde 127.0.0.1; RateLimitIT prueba el límite real de 10/min.
+    login-requests-per-minute: 100000

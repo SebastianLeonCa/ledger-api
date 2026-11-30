@@ -50,6 +50,12 @@ public class ProblemSecurityHandler implements AuthenticationEntryPoint, AccessD
     write(response, Problems.of(ErrorCode.FORBIDDEN, "Access denied"));
   }
 
+  /** Para filtros propios (HMAC, rate limit) que rechazan antes de llegar al controller. */
+  public void write(HttpServletResponse response, ErrorCode code, String detail)
+      throws IOException {
+    write(response, Problems.of(code, detail));
+  }
+
   private void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
     response.setStatus(problem.getStatus());
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

@@ -16,3 +16,5 @@ ledger:
   jwt:
     public-key: ${JWT_PUBLIC_KEY}
     private-key: ${JWT_PRIVATE_KEY}
+  hmac:
+    encryption-key: ${HMAC_SECRET_ENCRYPTION_KEY}

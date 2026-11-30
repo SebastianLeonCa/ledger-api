@@ -1,4 +1,4 @@
-package com.sebastianleon.ledger.security;
+package com.sebastianleon.ledger.security.idempotency;
 
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;

@@ -2,12 +2,12 @@ package com.sebastianleon.ledger.accounts;
 
 import com.sebastianleon.ledger.accounts.dto.AccountResponse;
 import com.sebastianleon.ledger.accounts.dto.OpenAccountRequest;
+import com.sebastianleon.ledger.security.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,21 +29,17 @@ class AccountController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   AccountResponse open(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody OpenAccountRequest request) {
-    return accountService.open(userId(jwt), request.currency());
+      Authentication authentication, @Valid @RequestBody OpenAccountRequest request) {
+    return accountService.open(CurrentUser.id(authentication), request.currency());
   }
 
   @GetMapping
-  List<AccountResponse> list(@AuthenticationPrincipal Jwt jwt) {
-    return accountService.list(userId(jwt));
+  List<AccountResponse> list(Authentication authentication) {
+    return accountService.list(CurrentUser.id(authentication));
   }
 
   @GetMapping("/{accountId}")
-  AccountResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId) {
-    return accountService.get(userId(jwt), accountId);
-  }
-
-  private static UUID userId(Jwt jwt) {
-    return UUID.fromString(jwt.getSubject());
+  AccountResponse get(Authentication authentication, @PathVariable UUID accountId) {
+    return accountService.get(CurrentUser.id(authentication), accountId);
   }
 }

@@ -15,3 +15,10 @@ management:
   endpoint:
     health:
       show-details: always
+
+ledger:
+  jwt:
+    # Sin JWT_PUBLIC_KEY/JWT_PRIVATE_KEY se genera un par RSA efímero al arrancar.
+    public-key: ${JWT_PUBLIC_KEY:}
+    private-key: ${JWT_PRIVATE_KEY:}
+    allow-ephemeral-keys: true

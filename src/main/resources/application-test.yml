@@ -2,3 +2,7 @@
 spring:
   flyway:
     clean-disabled: true
+
+ledger:
+  jwt:
+    allow-ephemeral-keys: true

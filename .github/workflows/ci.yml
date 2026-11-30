@@ -12,13 +12,24 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
+
+      # El wrapper descarga Maven la primera vez; si Maven Central falla por red, reintenta
+      # en vez de tumbar el build (pasó en el PR #2).
+      - name: Download Maven via wrapper
+        run: |
+          for attempt in 1 2 3; do
+            ./mvnw -B -q --version && exit 0
+            echo "Maven download failed (attempt $attempt), retrying in 10s"
+            sleep 10
+          done
+          exit 1
 
       # Testcontainers usa el Docker que ya trae el runner de ubuntu-latest
       - name: Build and test
@@ -26,7 +37,8 @@ jobs:
 
       - name: Upload JaCoCo report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-report
           path: target/site/jacoco/
+          if-no-files-found: warn

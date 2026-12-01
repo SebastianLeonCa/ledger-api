@@ -6,7 +6,8 @@ public record TokenResponse(
     String tokenType,
     long expiresIn,
     String refreshToken,
-    long refreshExpiresIn) {
+    long refreshExpiresIn)
+    implements LoginResponse {
 
   @Override
   public String toString() {

@@ -29,6 +29,7 @@
     <spotless.version>3.12.0</spotless.version>
     <jacoco.version>0.8.16</jacoco.version>
     <bucket4j.version>8.22.0</bucket4j.version>
+    <totp.version>1.7.1</totp.version>
   </properties>
 
   <dependencies>
@@ -69,6 +70,18 @@
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-lettuce</artifactId>
       <version>${bucket4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.samstevens.totp</groupId>
+      <artifactId>totp</artifactId>
+      <version>${totp.version}</version>
+      <exclusions>
+        <!-- Solo se usa para sincronizar hora por NTP (no lo usamos) y la 3.6 tiene CVEs conocidos. -->
+        <exclusion>
+          <groupId>commons-net</groupId>
+          <artifactId>commons-net</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>

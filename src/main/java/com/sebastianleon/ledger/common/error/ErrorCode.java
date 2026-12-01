@@ -33,6 +33,13 @@ public enum ErrorCode {
   REPLAYED_REQUEST(HttpStatus.UNAUTHORIZED, "Replayed request"),
   API_CLIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "API client not found"),
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
+  STEP_UP_REQUIRED(HttpStatus.FORBIDDEN, "Step-up authentication required"),
+  MFA_VERIFICATION_FAILED(HttpStatus.UNAUTHORIZED, "Two-factor verification failed"),
+  INVALID_TOTP_CODE(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid TOTP code"),
+  REAUTHENTICATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Re-authentication failed"),
+  TWO_FACTOR_ALREADY_ENABLED(HttpStatus.CONFLICT, "Two-factor already enabled"),
+  TWO_FACTOR_NOT_ENABLED(HttpStatus.CONFLICT, "Two-factor not enabled"),
+  TWO_FACTOR_SETUP_REQUIRED(HttpStatus.CONFLICT, "Two-factor setup required"),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
   private final HttpStatus status;

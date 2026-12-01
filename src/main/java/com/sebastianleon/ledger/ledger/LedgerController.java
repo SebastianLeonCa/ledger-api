@@ -32,16 +32,19 @@ class LedgerController {
   private final TransferService transferService;
   private final TransactionHistoryService historyService;
   private final IdempotencyService idempotency;
+  private final StepUpPolicy stepUp;
 
   LedgerController(
       DepositService depositService,
       TransferService transferService,
       TransactionHistoryService historyService,
-      IdempotencyService idempotency) {
+      IdempotencyService idempotency,
+      StepUpPolicy stepUp) {
     this.depositService = depositService;
     this.transferService = transferService;
     this.historyService = historyService;
     this.idempotency = idempotency;
+    this.stepUp = stepUp;
   }
 
   /** La respuesta sale de IdempotencyService: la misma en el primer intento y en los reintentos. */
@@ -73,23 +76,28 @@ class LedgerController {
       Authentication authentication,
       HttpServletRequest http,
       @RequestHeader(value = IdempotencyKey.HEADER, required = false) String idempotencyKey,
+      @RequestHeader(value = StepUpPolicy.HEADER, required = false) String totpCode,
       @Valid @RequestBody TransferRequest request) {
     UUID userId = CurrentUser.id(authentication);
+    // El step-up va DENTRO de la operación idempotente: un reintento de una transferencia ya hecha
+    // recibe la respuesta guardada sin volver a pedir (ni gastar) un código TOTP.
     return idempotency.execute(
         userId,
         IdempotencyKey.require(idempotencyKey),
         idempotency.fingerprint(http.getMethod(), http.getRequestURI(), request),
         HttpStatus.CREATED,
-        () ->
-            TransferResponse.from(
-                transferService.transfer(
-                    userId,
-                    new TransferCommand(
-                        request.fromAccountId(),
-                        request.toAccountId(),
-                        request.amount(),
-                        request.currency(),
-                        request.description()))));
+        () -> {
+          stepUp.checkTransfer(authentication, userId, request.amount(), totpCode);
+          return TransferResponse.from(
+              transferService.transfer(
+                  userId,
+                  new TransferCommand(
+                      request.fromAccountId(),
+                      request.toAccountId(),
+                      request.amount(),
+                      request.currency(),
+                      request.description())));
+        });
   }
 
   @GetMapping("/accounts/{accountId}/transactions")

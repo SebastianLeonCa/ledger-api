@@ -12,7 +12,9 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
 import java.util.HexFormat;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -44,6 +46,13 @@ public class IdempotencyService {
   public static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
   private static final Logger log = LoggerFactory.getLogger(IdempotencyService.class);
+
+  /**
+   * Errores que NO se guardan: dependen de algo que el cliente corrige en el reintento (p. ej.
+   * mandar el código TOTP). Si los guardáramos, reintentar con la misma key y el código correcto
+   * devolvería el 403 guardado para siempre.
+   */
+  private static final Set<ErrorCode> NOT_STORED = EnumSet.of(ErrorCode.STEP_UP_REQUIRED);
 
   private final IdempotencyRepository repository;
   private final ObjectMapper objectMapper;
@@ -114,6 +123,10 @@ public class IdempotencyService {
       // Nuestro lease venció y otro reintento tomó la key: él ejecuta, nosotros no.
       throw inProgress();
     } catch (ApiException e) {
+      if (NOT_STORED.contains(e.errorCode())) {
+        tx.executeWithoutResult(s -> repository.release(userId, key.value(), claimToken));
+        throw e;
+      }
       // Error de negocio: la operación ya se revirtió. Guardamos el error para repetirlo igual.
       ProblemDetail problem = Problems.of(e.errorCode(), e.getMessage());
       try {

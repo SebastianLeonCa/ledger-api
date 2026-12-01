@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.sebastianleon.ledger.accounts.Account;
 import com.sebastianleon.ledger.accounts.AccountProperties;
 import com.sebastianleon.ledger.accounts.SupportedCurrencies;
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.common.money.Money;
@@ -42,6 +43,7 @@ class TransferServiceTest {
 
   @Mock AccountLocker locker;
   @Mock JournalEntryRepository entries;
+  @Mock AuditPublisher audit;
 
   private TransferService service;
 
@@ -52,6 +54,7 @@ class TransferServiceTest {
             locker,
             entries,
             new SupportedCurrencies(new AccountProperties(List.of("PEN", "USD"))),
+            audit,
             Clock.fixed(NOW, ZoneOffset.UTC));
   }
 

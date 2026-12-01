@@ -1,6 +1,7 @@
 package com.sebastianleon.ledger.auth;
 
 import com.sebastianleon.ledger.auth.dto.LoginRequest;
+import com.sebastianleon.ledger.auth.dto.LoginResponse;
 import com.sebastianleon.ledger.auth.dto.RefreshTokenRequest;
 import com.sebastianleon.ledger.auth.dto.RegisterRequest;
 import com.sebastianleon.ledger.auth.dto.TokenResponse;
@@ -30,7 +31,7 @@ class AuthController {
   }
 
   @PostMapping("/login")
-  TokenResponse login(@Valid @RequestBody LoginRequest request) {
+  LoginResponse login(@Valid @RequestBody LoginRequest request) {
     return authService.login(request);
   }
 

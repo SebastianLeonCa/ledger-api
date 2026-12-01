@@ -3,6 +3,7 @@ package com.sebastianleon.ledger.ledger;
 import com.sebastianleon.ledger.accounts.AccountService;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
+import com.sebastianleon.ledger.common.pagination.TimeCursor;
 import com.sebastianleon.ledger.ledger.dto.TransactionPage;
 import com.sebastianleon.ledger.ledger.dto.TransactionResponse;
 import java.util.List;
@@ -32,7 +33,7 @@ public class TransactionHistoryService {
           ErrorCode.VALIDATION_FAILED, "limit must be between 1 and " + MAX_LIMIT);
     }
     accountService.get(userId, accountId); // 404 si no existe o no es del usuario
-    TransactionCursor after = cursor == null ? null : TransactionCursor.decode(cursor);
+    TimeCursor after = cursor == null ? null : TimeCursor.decode(cursor);
 
     // Pedimos uno de más para saber si hay otra página sin hacer un COUNT.
     List<TransactionResponse> rows = history.findPage(accountId, after, pageSize + 1);
@@ -40,8 +41,7 @@ public class TransactionHistoryService {
     List<TransactionResponse> items = hasMore ? rows.subList(0, pageSize) : rows;
     String nextCursor =
         hasMore
-            ? new TransactionCursor(items.getLast().createdAt(), items.getLast().postingId())
-                .encode()
+            ? new TimeCursor(items.getLast().createdAt(), items.getLast().postingId()).encode()
             : null;
     return new TransactionPage(List.copyOf(items), nextCursor);
   }

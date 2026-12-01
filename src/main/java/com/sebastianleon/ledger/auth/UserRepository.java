@@ -18,4 +18,12 @@ interface UserRepository extends JpaRepository<User, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select u from User u where u.email = :email")
   Optional<User> findByEmailForUpdate(String email);
+
+  /**
+   * SELECT ... FOR UPDATE al verificar un código TOTP: dos requests simultáneos con el mismo código
+   * se ejecutan en fila, y el segundo ve el intervalo ya usado.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select u from User u where u.id = :id")
+  Optional<User> findByIdForUpdate(UUID id);
 }

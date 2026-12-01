@@ -45,6 +45,18 @@ public class User {
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
+  @Column(name = "totp_pending_secret_ciphertext")
+  private byte[] totpPendingSecretCiphertext;
+
+  @Column(name = "totp_secret_ciphertext")
+  private byte[] totpSecretCiphertext;
+
+  @Column(name = "totp_enabled_at")
+  private Instant totpEnabledAt;
+
+  @Column(name = "totp_last_used_step")
+  private Long totpLastUsedStep;
+
   protected User() {} // requerido por JPA
 
   public User(String email, String passwordHash, Instant createdAt) {
@@ -88,6 +100,46 @@ public class User {
 
   public Instant createdAt() {
     return createdAt;
+  }
+
+  public boolean twoFactorEnabled() {
+    return totpEnabledAt != null;
+  }
+
+  byte[] totpSecretCiphertext() {
+    return totpSecretCiphertext;
+  }
+
+  byte[] totpPendingSecretCiphertext() {
+    return totpPendingSecretCiphertext;
+  }
+
+  Long totpLastUsedStep() {
+    return totpLastUsedStep;
+  }
+
+  // Mutadores de 2FA: solo los usa TwoFactorService.
+
+  void startTotpSetup(byte[] pendingSecretCiphertext) {
+    totpPendingSecretCiphertext = pendingSecretCiphertext;
+  }
+
+  void enableTotp(Instant now, long usedStep) {
+    totpSecretCiphertext = totpPendingSecretCiphertext;
+    totpPendingSecretCiphertext = null;
+    totpEnabledAt = now;
+    totpLastUsedStep = usedStep;
+  }
+
+  void markTotpStepUsed(long step) {
+    totpLastUsedStep = step;
+  }
+
+  void disableTotp() {
+    totpSecretCiphertext = null;
+    totpPendingSecretCiphertext = null;
+    totpEnabledAt = null;
+    totpLastUsedStep = null;
   }
 
   // Mutadores package-private: solo LoginLockoutPolicy cambia el estado de bloqueo.

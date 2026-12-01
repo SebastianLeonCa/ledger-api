@@ -31,6 +31,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
   static final String REMAINING_HEADER = "X-RateLimit-Remaining";
   static final String RETRY_AFTER_HEADER = "Retry-After";
   static final String LOGIN_PATH = "/api/v1/auth/login";
+  static final String MFA_VERIFY_PATH = "/api/v1/auth/2fa/verify";
 
   private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
@@ -86,6 +87,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     if ("POST".equals(request.getMethod()) && LOGIN_PATH.equals(request.getRequestURI())) {
       // getRemoteAddr: detrás de un proxy habrá que confiar en X-Forwarded-For (sprint 6).
       return new Limit("rl:login:ip:" + request.getRemoteAddr(), props.loginRequestsPerMinute());
+    }
+    if ("POST".equals(request.getMethod()) && MFA_VERIFY_PATH.equals(request.getRequestURI())) {
+      // Además del límite de 5 intentos por mfa_token: frena a quien pida muchos desafíos.
+      return new Limit("rl:mfa:ip:" + request.getRemoteAddr(), props.loginRequestsPerMinute());
     }
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {

@@ -9,8 +9,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.auth.dto.LoginRequest;
+import com.sebastianleon.ledger.auth.dto.MfaRequiredResponse;
 import com.sebastianleon.ledger.auth.dto.RegisterRequest;
+import com.sebastianleon.ledger.auth.dto.TokenResponse;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.security.JwtProperties;
@@ -38,6 +41,8 @@ class AuthServiceTest {
   @Mock RefreshTokenService refreshTokens;
   @Mock TokenService tokenService;
   @Mock PasswordEncoder passwordEncoder;
+  @Mock MfaChallengeStore mfaChallenges;
+  @Mock AuditPublisher audit;
 
   private final LoginLockoutPolicy lockoutPolicy =
       new LoginLockoutPolicy(
@@ -59,6 +64,8 @@ class AuthServiceTest {
             lockoutPolicy,
             passwordEncoder,
             props,
+            mfaChallenges,
+            audit,
             Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
@@ -141,13 +148,30 @@ class AuthServiceTest {
     when(refreshTokens.issueNewFamily(any()))
         .thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", null, null, null, NOW));
 
-    var response = service.login(new LoginRequest("ANA@example.com", PASSWORD));
+    var response = (TokenResponse) service.login(new LoginRequest("ANA@example.com", PASSWORD));
 
     assertThat(response.accessToken()).isEqualTo("access");
     assertThat(response.refreshToken()).isEqualTo("refresh");
     assertThat(response.expiresIn()).isEqualTo(900);
     assertThat(user.failedLoginCount()).isZero();
     verify(passwordEncoder).matches(eq(PASSWORD), eq("real-hash"));
+  }
+
+  @Test
+  void userWithTwoFactorGetsAChallengeInsteadOfTokens() {
+    User user = new User("ana@example.com", "real-hash", NOW);
+    user.startTotpSetup(new byte[] {1});
+    user.enableTotp(NOW, 1);
+    when(users.findByEmailForUpdate("ana@example.com")).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches(PASSWORD, "real-hash")).thenReturn(true);
+    when(mfaChallenges.create(any()))
+        .thenReturn(new MfaChallengeStore.Challenge("mfa-token", Duration.ofMinutes(5)));
+
+    var response = service.login(new LoginRequest("ana@example.com", PASSWORD));
+
+    assertThat(response).isEqualTo(new MfaRequiredResponse("mfa-token", 300));
+    verify(refreshTokens, never()).issueNewFamily(any());
+    verify(tokenService, never()).issueAccessToken(any());
   }
 
   private static void assertErrorCode(ThrowingCallable call, ErrorCode expected) {

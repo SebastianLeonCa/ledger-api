@@ -3,8 +3,9 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ledger}
-      POSTGRES_USER: ${DB_USERNAME:-ledger}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-ledger}
+      # Rol dueño (migraciones). La app usa ledger_app, creado por la migración V6.
+      POSTGRES_USER: ${DB_OWNER_USERNAME:-ledger}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:-ledger}
     ports:
       - "5432:5432"
     volumes:

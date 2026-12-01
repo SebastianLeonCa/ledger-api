@@ -2,8 +2,14 @@
 spring:
   datasource:
     url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    username: ${DB_APP_USERNAME}
+    password: ${DB_APP_PASSWORD}
+  flyway:
+    user: ${DB_OWNER_USERNAME}
+    password: ${DB_OWNER_PASSWORD}
+    placeholders:
+      app_db_user: ${DB_APP_USERNAME}
+      app_db_password: ${DB_APP_PASSWORD}
   data:
     redis:
       host: ${REDIS_HOST}

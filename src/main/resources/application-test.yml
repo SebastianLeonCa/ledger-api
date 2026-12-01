@@ -11,3 +11,8 @@ ledger:
   rate-limit:
     # Muchos tests hacen login desde 127.0.0.1; RateLimitIT prueba el límite real de 10/min.
     login-requests-per-minute: 100000
+
+# Rol de la app que crea la migración V6 (contenedor desechable: la contraseña no es un secreto).
+spring.flyway.placeholders:
+  app_db_user: ledger_app
+  app_db_password: test-app-password

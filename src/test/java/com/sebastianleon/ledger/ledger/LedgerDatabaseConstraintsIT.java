@@ -1,12 +1,15 @@
 package com.sebastianleon.ledger.ledger;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sebastianleon.ledger.OwnerJdbc;
 import com.sebastianleon.ledger.TestcontainersConfig;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.flyway.FlywayConnectionDetails;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
@@ -25,6 +28,7 @@ class LedgerDatabaseConstraintsIT {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired TransactionTemplate tx;
+  @Autowired FlywayConnectionDetails ownerDatabase;
 
   private UUID accountA;
   private UUID accountB;
@@ -35,19 +39,37 @@ class LedgerDatabaseConstraintsIT {
     accountB = createAccount("PEN");
   }
 
+  /** Capa 1: el rol con el que corre la app no tiene permiso de UPDATE/DELETE sobre el ledger. */
   @Test
-  void postingsAndEntriesAreAppendOnly() {
+  void appRoleCannotUpdateOrDeleteLedgerRows() {
     UUID entry = insertDepositFromSystem(accountA, 100);
 
+    assertThat(jdbc.queryForObject("select current_user", String.class))
+        .isEqualTo(TestcontainersConfig.APP_DB_USER);
     assertThatThrownBy(
             () -> jdbc.update("update postings set amount = 1 where journal_entry_id = ?", entry))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
-        .hasMessageContaining("postings is append-only: UPDATE");
+        .hasMessageContaining("permission denied for table postings");
     assertThatThrownBy(() -> jdbc.update("delete from postings where journal_entry_id = ?", entry))
         .rootCause()
-        .hasMessageContaining("postings is append-only: DELETE");
+        .hasMessageContaining("permission denied for table postings");
     assertThatThrownBy(() -> jdbc.update("delete from journal_entries where id = ?", entry))
+        .rootCause()
+        .hasMessageContaining("permission denied for table journal_entries");
+  }
+
+  /** Capa 2: aunque alguien se conecte con el rol dueño de las tablas, el trigger lo rechaza. */
+  @Test
+  void ownerRoleIsStoppedByTheAppendOnlyTrigger() {
+    UUID entry = insertDepositFromSystem(accountA, 100);
+    JdbcTemplate owner = OwnerJdbc.create(ownerDatabase);
+
+    assertThatThrownBy(
+            () -> owner.update("update postings set amount = 1 where journal_entry_id = ?", entry))
+        .rootCause()
+        .hasMessageContaining("postings is append-only: UPDATE");
+    assertThatThrownBy(() -> owner.update("delete from journal_entries where id = ?", entry))
         .rootCause()
         .hasMessageContaining("journal_entries is append-only: DELETE");
   }

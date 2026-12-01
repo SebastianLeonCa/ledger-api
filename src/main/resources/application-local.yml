@@ -1,10 +1,18 @@
 # Perfil local: defaults que coinciden con docker-compose.yml.
 # Se pueden sobrescribir con variables de entorno (ver .env.example).
 spring:
+  # La app corre con un rol sin UPDATE/DELETE en el ledger y el audit log (lo crea la migración V6).
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ledger}
-    username: ${DB_USERNAME:ledger}
-    password: ${DB_PASSWORD:ledger}
+    username: ${DB_APP_USERNAME:ledger_app}
+    password: ${DB_APP_PASSWORD:ledger_app}
+  # Flyway migra con el rol dueño de las tablas (el POSTGRES_USER de docker-compose).
+  flyway:
+    user: ${DB_OWNER_USERNAME:ledger}
+    password: ${DB_OWNER_PASSWORD:ledger}
+    placeholders:
+      app_db_user: ${DB_APP_USERNAME:ledger_app}
+      app_db_password: ${DB_APP_PASSWORD:ledger_app}
   data:
     redis:
       host: ${REDIS_HOST:localhost}

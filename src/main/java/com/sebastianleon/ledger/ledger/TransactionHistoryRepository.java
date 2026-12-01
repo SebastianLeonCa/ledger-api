@@ -1,5 +1,6 @@
 package com.sebastianleon.ledger.ledger;
 
+import com.sebastianleon.ledger.common.pagination.TimeCursor;
 import com.sebastianleon.ledger.ledger.dto.TransactionResponse;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -44,7 +45,7 @@ class TransactionHistoryRepository {
     this.jdbc = jdbc;
   }
 
-  List<TransactionResponse> findPage(UUID accountId, TransactionCursor after, int limit) {
+  List<TransactionResponse> findPage(UUID accountId, TimeCursor after, int limit) {
     MapSqlParameterSource params =
         new MapSqlParameterSource().addValue("accountId", accountId).addValue("limit", limit);
     if (after == null) {
@@ -52,7 +53,7 @@ class TransactionHistoryRepository {
     }
     params
         .addValue("cursorCreatedAt", OffsetDateTime.ofInstant(after.createdAt(), ZoneOffset.UTC))
-        .addValue("cursorId", after.postingId());
+        .addValue("cursorId", after.id());
     return jdbc.query(
         SELECT + " AND (p.created_at, p.id) < (:cursorCreatedAt, :cursorId)" + ORDER,
         params,

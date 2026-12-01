@@ -3,12 +3,15 @@ package com.sebastianleon.ledger.ledger;
 import com.sebastianleon.ledger.accounts.Account;
 import com.sebastianleon.ledger.accounts.AccountService;
 import com.sebastianleon.ledger.accounts.SupportedCurrencies;
+import com.sebastianleon.ledger.audit.AuditAction;
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.common.money.Money;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,16 +24,19 @@ public class TransferService {
   private final AccountLocker locker;
   private final JournalEntryRepository entries;
   private final SupportedCurrencies currencies;
+  private final AuditPublisher audit;
   private final Clock clock;
 
   TransferService(
       AccountLocker locker,
       JournalEntryRepository entries,
       SupportedCurrencies currencies,
+      AuditPublisher audit,
       Clock clock) {
     this.locker = locker;
     this.entries = entries;
     this.currencies = currencies;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -83,6 +89,13 @@ public class TransferService {
                     new PostingLine(destination.id(), amount))));
     source.applyPosting(amount.negate());
     destination.applyPosting(amount);
+
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("fromAccountId", source.id().toString());
+    details.put("toAccountId", destination.id().toString());
+    details.put("amount", amount.minorUnits());
+    details.put("currency", amount.currency().getCurrencyCode());
+    audit.publish(AuditAction.TRANSFER_COMPLETED, userId, entry.id(), details);
 
     return new TransferResult(
         entry.id(), source.id(), destination.id(), amount, source.balance(), now);

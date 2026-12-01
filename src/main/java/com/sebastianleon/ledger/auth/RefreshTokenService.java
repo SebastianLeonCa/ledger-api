@@ -1,10 +1,13 @@
 package com.sebastianleon.ledger.auth;
 
+import com.sebastianleon.ledger.audit.AuditAction;
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.security.JwtProperties;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,16 +23,19 @@ public class RefreshTokenService {
   private final RefreshTokenRepository repository;
   private final TokenService tokenService;
   private final JwtProperties props;
+  private final AuditPublisher audit;
   private final Clock clock;
 
   public RefreshTokenService(
       RefreshTokenRepository repository,
       TokenService tokenService,
       JwtProperties props,
+      AuditPublisher audit,
       Clock clock) {
     this.repository = repository;
     this.tokenService = tokenService;
     this.props = props;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -60,6 +66,11 @@ public class RefreshTokenService {
           "Refresh token reuse detected: revoked family {} of user {}",
           current.familyId(),
           current.userId());
+      audit.publish(
+          AuditAction.REFRESH_TOKEN_REUSE_DETECTED,
+          current.userId(),
+          current.familyId(),
+          Map.of("familyId", current.familyId().toString()));
       throw invalidToken();
     }
     if (current.isExpired(now)) {

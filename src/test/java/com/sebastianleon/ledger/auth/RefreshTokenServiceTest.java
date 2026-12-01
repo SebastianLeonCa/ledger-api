@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.auth.RefreshTokenService.IssuedRefreshToken;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
@@ -34,6 +35,7 @@ class RefreshTokenServiceTest {
 
   @Mock RefreshTokenRepository repository;
   @Mock TokenService tokenService;
+  @Mock AuditPublisher audit;
 
   private RefreshTokenService service;
 
@@ -43,7 +45,8 @@ class RefreshTokenServiceTest {
         new JwtProperties(
             "ledger-api", Duration.ofMinutes(15), Duration.ofDays(7), null, null, true);
     service =
-        new RefreshTokenService(repository, tokenService, props, Clock.fixed(NOW, ZoneOffset.UTC));
+        new RefreshTokenService(
+            repository, tokenService, props, audit, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test

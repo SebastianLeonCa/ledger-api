@@ -5,6 +5,8 @@ import com.sebastianleon.ledger.accounts.AccountRepository;
 import com.sebastianleon.ledger.accounts.AccountService;
 import com.sebastianleon.ledger.accounts.AccountType;
 import com.sebastianleon.ledger.accounts.SupportedCurrencies;
+import com.sebastianleon.ledger.audit.AuditAction;
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.common.money.Money;
@@ -26,6 +28,7 @@ public class DepositService {
   private final JournalEntryRepository entries;
   private final SupportedCurrencies currencies;
   private final DepositProperties props;
+  private final AuditPublisher audit;
   private final Clock clock;
 
   DepositService(
@@ -34,12 +37,14 @@ public class DepositService {
       JournalEntryRepository entries,
       SupportedCurrencies currencies,
       DepositProperties props,
+      AuditPublisher audit,
       Clock clock) {
     this.accounts = accounts;
     this.locker = locker;
     this.entries = entries;
     this.currencies = currencies;
     this.props = props;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -90,6 +95,14 @@ public class DepositService {
     system.applyPosting(amount.negate());
     target.applyPosting(amount);
 
+    audit.publish(
+        AuditAction.DEPOSIT_COMPLETED,
+        userId,
+        entry.id(),
+        Map.of(
+            "accountId", target.id().toString(),
+            "amount", amount.minorUnits(),
+            "currency", amount.currency().getCurrencyCode()));
     return new DepositResult(entry.id(), target.id(), amount, target.balance(), now);
   }
 

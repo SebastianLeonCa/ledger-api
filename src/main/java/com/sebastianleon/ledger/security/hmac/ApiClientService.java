@@ -1,5 +1,7 @@
 package com.sebastianleon.ledger.security.hmac;
 
+import com.sebastianleon.ledger.audit.AuditAction;
+import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.security.hmac.dto.ApiClientResponse;
@@ -11,6 +13,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -25,9 +28,13 @@ public class ApiClientService {
   private final SecretCipher cipher;
   private final Clock clock;
 
-  public ApiClientService(ApiClientRepository clients, SecretCipher cipher, Clock clock) {
+  private final AuditPublisher audit;
+
+  public ApiClientService(
+      ApiClientRepository clients, SecretCipher cipher, AuditPublisher audit, Clock clock) {
     this.clients = clients;
     this.cipher = cipher;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -39,6 +46,7 @@ public class ApiClientService {
     byte[] ciphertext = cipher.encrypt(secret.getBytes(StandardCharsets.UTF_8), keyId);
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
     ApiClient saved = clients.save(new ApiClient(keyId, ciphertext, ownerId, name, now));
+    audit.publish(AuditAction.API_CLIENT_CREATED, ownerId, saved.id(), Map.of("keyId", keyId));
     return new CreatedApiClientResponse(saved.id(), keyId, secret, name, now);
   }
 
@@ -58,6 +66,8 @@ public class ApiClientService {
             .orElseThrow(
                 () -> new ApiException(ErrorCode.API_CLIENT_NOT_FOUND, "API client not found"));
     client.revoke(clock.instant().truncatedTo(ChronoUnit.MICROS));
+    audit.publish(
+        AuditAction.API_CLIENT_REVOKED, ownerId, clientId, Map.of("keyId", client.keyId()));
   }
 
   /** Para el filtro HMAC: dueño y secreto descifrado de un cliente activo. */

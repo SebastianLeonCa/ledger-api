@@ -1,4 +1,4 @@
-package com.sebastianleon.ledger.ledger;
+package com.sebastianleon.ledger.common.pagination;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,22 +10,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class TransactionCursorTest {
+class TimeCursorTest {
 
   @Test
   void roundTripsThroughOpaqueString() {
-    TransactionCursor cursor =
-        new TransactionCursor(Instant.parse("2027-01-15T10:00:00.123456Z"), UUID.randomUUID());
+    TimeCursor cursor =
+        new TimeCursor(Instant.parse("2027-01-15T10:00:00.123456Z"), UUID.randomUUID());
 
     String encoded = cursor.encode();
 
     assertThat(encoded).matches("[A-Za-z0-9_-]+");
-    assertThat(TransactionCursor.decode(encoded)).isEqualTo(cursor);
+    assertThat(TimeCursor.decode(encoded)).isEqualTo(cursor);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"", "not-base64!!", "aGVsbG8", "MjAyNy0wMS0xNXxub3QtYS11dWlk"})
   void invalidCursorsAreRejected(String encoded) {
-    assertThatThrownBy(() -> TransactionCursor.decode(encoded)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> TimeCursor.decode(encoded)).isInstanceOf(ApiException.class);
   }
 }

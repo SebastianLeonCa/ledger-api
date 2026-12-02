@@ -1,0 +1,81 @@
+### ledger-api: full flow
+# Syntax of the VS Code "REST Client" extension (named requests, {{$guid}}, JSONPath).
+# Local: docker compose up -d   |   Demo: change @base to https://sebastianleon-ledger-api.fly.dev
+@base = http://localhost:8080
+@email = demo@ledger-api.dev
+@password = demo-password-2027
+
+### Health
+GET {{base}}/health
+
+### Register a new user (or use the demo account below)
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email": "me-{{$guid}}@example.com", "password": "correct horse battery"}
+
+### Login → copy accessToken and refreshToken
+# @name login
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email": "{{email}}", "password": "{{password}}"}
+
+###
+@token = {{login.response.body.$.accessToken}}
+@refresh = {{login.response.body.$.refreshToken}}
+
+### My profile
+GET {{base}}/api/v1/me
+Authorization: Bearer {{token}}
+
+### My accounts (balances in minor units: 235450 PEN = S/ 2,354.50)
+# @name accounts
+GET {{base}}/api/v1/accounts
+Authorization: Bearer {{token}}
+
+###
+@account = {{accounts.response.body.$[0].id}}
+
+### Simulated deposit (Idempotency-Key required)
+POST {{base}}/api/v1/accounts/{{account}}/deposits
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{"amount": 10000, "currency": "PEN", "description": "Top up"}
+
+### Transfer: retrying with the SAME Idempotency-Key returns the stored response (Idempotent-Replayed: true)
+POST {{base}}/api/v1/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: transfer-example-0001
+
+{"fromAccountId": "{{account}}", "toAccountId": "PUT-ANOTHER-ACCOUNT-ID", "amount": 2500, "currency": "PEN", "description": "Dinner"}
+
+### Transaction history (cursor pagination: pass nextCursor as ?cursor=)
+GET {{base}}/api/v1/accounts/{{account}}/transactions?limit=20
+Authorization: Bearer {{token}}
+
+### Activity (audit log of the current user)
+GET {{base}}/api/v1/me/activity?limit=20
+Authorization: Bearer {{token}}
+
+### Refresh: rotates the refresh token (reusing the old one revokes the whole session family)
+POST {{base}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{"refreshToken": "{{refresh}}"}
+
+### Two-factor setup (not available on the shared demo account) → scan otpauthUri, then /enable
+POST {{base}}/api/v1/auth/2fa/setup
+Authorization: Bearer {{token}}
+
+### Create an API client for server-to-server HMAC requests (secret shown once)
+POST {{base}}/api/v1/api-clients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name": "my backend"}
+
+### Signed request example: KEY_ID=... SECRET=... BASE_URL={{base}} ./scripts/sign-request.sh GET /api/v1/accounts

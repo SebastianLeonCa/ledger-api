@@ -1,0 +1,61 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Plan gratuito, sin tarjeta. Los valores con `sync: false` los pide Render al crear el Blueprint
+# (salen de scripts/generate-prod-secrets.sh); nunca están en el repo.
+services:
+  - type: web
+    name: sebastianleon-ledger-api
+    runtime: docker
+    plan: free
+    # Misma región que Neon (aws-us-east-1) y Upstash (us-east-1): el API hace varias queries por
+    # request y cada una cruzaría regiones. Render gratis no tiene regiones en Sudamérica.
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    # Solo despliega el job `deploy` de GitHub Actions, después de que pasan los tests.
+    autoDeploy: false
+    healthCheckPath: /health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: PORT
+        value: "8080"
+      - key: SERVER_PORT
+        value: "8080"
+      # Render gratis no tiene paso previo al deploy: el contenedor migra y luego arranca.
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: LEDGER_DEMO_ENABLED
+        value: "true"
+      # 512 MB y 0,1 CPU: heap moderado, GC simple y JIT de nivel 1 para arrancar más rápido.
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+      - key: DB_APP_USERNAME
+        value: ledger_app
+      - key: REDIS_PORT
+        value: "6379"
+      - key: REDIS_SSL
+        value: "true"
+      - key: DB_URL
+        sync: false
+      - key: DB_OWNER_USERNAME
+        sync: false
+      - key: DB_OWNER_PASSWORD
+        sync: false
+      - key: DB_APP_PASSWORD
+        sync: false
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false
+      - key: HMAC_SECRET_ENCRYPTION_KEY
+        sync: false
+      # Métricas a Grafana Cloud (opcional): OTLP_METRICS_ENABLED=true + URL + "Basic <token>".
+      - key: OTLP_METRICS_ENABLED
+        sync: false
+      - key: OTLP_METRICS_URL
+        sync: false
+      - key: OTLP_AUTHORIZATION
+        sync: false

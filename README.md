@@ -11,8 +11,8 @@ appear or disappear, **idempotent** transfers that survive retries, **concurrenc
 **HMAC-signed** server-to-server requests, **TOTP 2FA** with step-up auth for large transfers, and
 an **append-only audit log**. Load-tested at ~2,500 req/s with 0 errors and 0 balance discrepancies.
 
-**Live demo:** <https://sebastianleon-ledger-api.fly.dev/swagger-ui.html>
-(login with `demo@ledger-api.dev` / `demo-password-2027`, fake money; the first request after idle takes a few seconds)
+**Live demo:** <https://sebastianleon-ledger-api.onrender.com/swagger-ui.html>
+(login with `demo@ledger-api.dev` / `demo-password-2027`, fake money; runs on a free instance that sleeps when idle, so the first request can take about a minute)
 
 ## Architecture
 
@@ -29,7 +29,7 @@ flowchart LR
   end
   api -->|"FOR UPDATE, ACID transactions"| pg[(PostgreSQL 16)]
   api -->|"rate-limit buckets, HMAC nonces, MFA challenges"| redis[(Redis 7)]
-  prom[Prometheus] -.->|internal :9091| api
+  api -.->|OTLP metrics| grafana[Grafana Cloud]
 ```
 
 A transfer is one database transaction: lock both accounts in id order, validate, write a journal
@@ -54,7 +54,7 @@ response under the `Idempotency-Key`. If any step fails, nothing is written.
 - **Safety**: `Idempotency-Key` on every money movement; step-up TOTP for transfers above 1,000.00; HMAC-SHA256 request signing for API clients (±5 min window, Redis nonces, constant-time comparison, AES-GCM encrypted secrets); rate limiting with Bucket4j on Redis.
 - **Defense in depth**: the app connects with a database role that cannot UPDATE/DELETE postings, journal entries or audit events; triggers block even the owner role.
 - **Errors**: RFC 7807 `application/problem+json` with a stable `code`.
-- **Observability**: JSON logs with `X-Request-Id` on every line, Prometheus metrics (`transfers_total`, `transfers_failed_total{reason}`, `transfer_duration_seconds`), public `/health`.
+- **Observability**: JSON logs with `X-Request-Id` on every line, metrics (`transfers_total`, `transfers_failed_total{reason}`, `transfer_duration_seconds`) pushed to Grafana Cloud over OTLP and available to Prometheus on an internal port, public `/health`.
 
 ## Quickstart
 
@@ -99,7 +99,7 @@ Unit tests, property-based tests (jqwik), and integration tests against real Pos
 
 ## Tech stack
 
-Java 21 · Spring Boot 3.5 (Web, Security, Data JPA, Validation, Actuator) · PostgreSQL 16 + Flyway · Redis 7 · Bucket4j · Micrometer/Prometheus · springdoc-openapi · JUnit 5, Mockito, jqwik, Testcontainers, RestAssured, JaCoCo · k6 · Docker, GitHub Actions, Fly.io + Neon + Upstash.
+Java 21 · Spring Boot 3.5 (Web, Security, Data JPA, Validation, Actuator) · PostgreSQL 16 + Flyway · Redis 7 · Bucket4j · Micrometer/Prometheus · springdoc-openapi · JUnit 5, Mockito, jqwik, Testcontainers, RestAssured, JaCoCo · k6 · Docker, GitHub Actions, Render + Neon + Upstash, Grafana Cloud.
 
 ## Project layout
 
@@ -120,7 +120,7 @@ docs/           ADRs, performance, deploy guide, api.http
 
 ## Deploy
 
-Every push to `main` that passes CI deploys to Fly.io; Flyway migrations run first as a release step, and if they fail the previous version keeps running. Secrets live only in Fly. See [docs/deploy.md](docs/deploy.md).
+Every push to `main` that passes CI deploys to Render (free tier, no credit card) with Neon and Upstash. The container runs the Flyway migrations before starting; if they fail, the previous version keeps running. Secrets live only in Render, and metrics are pushed to Grafana Cloud. See [docs/deploy.md](docs/deploy.md).
 
 ## License
 

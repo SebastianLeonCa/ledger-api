@@ -1,6 +1,6 @@
 ### ledger-api: full flow
 # Syntax of the VS Code "REST Client" extension (named requests, {{$guid}}, JSONPath).
-# Local: docker compose up -d   |   Demo: change @base to https://sebastianleon-ledger-api.fly.dev
+# Local: docker compose up -d   |   Demo: change @base to https://sebastianleon-ledger-api.onrender.com
 @base = http://localhost:8080
 @email = demo@ledger-api.dev
 @password = demo-password-2027

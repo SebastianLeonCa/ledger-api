@@ -7,6 +7,7 @@ import com.sebastianleon.ledger.auth.dto.TokenResponse;
 import com.sebastianleon.ledger.auth.dto.TwoFactorSetupResponse;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
+import com.sebastianleon.ledger.demo.DemoProperties;
 import com.sebastianleon.ledger.security.hmac.SecretCipher;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -36,6 +37,7 @@ public class TwoFactorService {
   private final AuthService authService;
   private final PasswordEncoder passwordEncoder;
   private final AuditPublisher audit;
+  private final DemoProperties demo;
   private final Clock clock;
 
   public TwoFactorService(
@@ -47,6 +49,7 @@ public class TwoFactorService {
       AuthService authService,
       PasswordEncoder passwordEncoder,
       AuditPublisher audit,
+      DemoProperties demo,
       Clock clock) {
     this.users = users;
     this.recoveryCodes = recoveryCodes;
@@ -56,6 +59,7 @@ public class TwoFactorService {
     this.authService = authService;
     this.passwordEncoder = passwordEncoder;
     this.audit = audit;
+    this.demo = demo;
     this.clock = clock;
   }
 
@@ -65,6 +69,7 @@ public class TwoFactorService {
   @Transactional
   public TwoFactorSetupResponse setup(UUID userId) {
     User user = lockUser(userId);
+    rejectDemoAccount(user);
     if (user.twoFactorEnabled()) {
       throw new ApiException(ErrorCode.TWO_FACTOR_ALREADY_ENABLED, "Two-factor is already enabled");
     }
@@ -78,6 +83,7 @@ public class TwoFactorService {
   @Transactional
   public RecoveryCodesResponse enable(UUID userId, String code) {
     User user = lockUser(userId);
+    rejectDemoAccount(user);
     if (user.twoFactorEnabled()) {
       throw new ApiException(ErrorCode.TWO_FACTOR_ALREADY_ENABLED, "Two-factor is already enabled");
     }
@@ -162,6 +168,7 @@ public class TwoFactorService {
   @Transactional
   public void disable(UUID userId, String password, String code) {
     User user = lockUser(userId);
+    rejectDemoAccount(user);
     if (!user.twoFactorEnabled()) {
       throw new ApiException(ErrorCode.TWO_FACTOR_NOT_ENABLED, "Two-factor is not enabled");
     }
@@ -199,6 +206,17 @@ public class TwoFactorService {
     recoveryCodes.saveAll(
         codes.stream().map(c -> new RecoveryCode(userId, RecoveryCodes.hash(c), now)).toList());
     return codes;
+  }
+
+  /**
+   * La cuenta demo es compartida (sus credenciales son públicas): si un visitante le activara 2FA,
+   * nadie más podría entrar.
+   */
+  private void rejectDemoAccount(User user) {
+    if (demo.isDemoAccount(user.email())) {
+      throw new ApiException(
+          ErrorCode.FORBIDDEN, "The shared demo account cannot change two-factor settings");
+    }
   }
 
   private User lockUser(UUID userId) {

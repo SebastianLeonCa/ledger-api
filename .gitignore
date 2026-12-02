@@ -20,3 +20,7 @@ target/
 
 # Logs
 *.log
+load-tests/results/*.json
+
+# jqwik guarda aquí las semillas de los fallos para reproducirlos
+.jqwik-database

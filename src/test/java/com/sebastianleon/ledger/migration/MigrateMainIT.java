@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
-import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -31,11 +30,13 @@ class MigrateMainIT {
             "DB_APP_USERNAME", "ledger_app",
             "DB_APP_PASSWORD", "release-test-password");
 
-    MigrateResult first = MigrateMain.migrate(env);
-    MigrateResult second = MigrateMain.migrate(env);
+    MigrateMain.Outcome first = MigrateMain.migrate(env);
+    MigrateMain.Outcome second = MigrateMain.migrate(env);
 
-    assertThat(first.migrationsExecuted).isGreaterThanOrEqualTo(7);
-    assertThat(second.migrationsExecuted).isZero(); // idempotente: el deploy puede repetirse
+    assertThat(first.applied()).isGreaterThanOrEqualTo(7);
+    // Idempotente: el deploy puede repetirse; la versión actual se informa igual.
+    assertThat(second.applied()).isZero();
+    assertThat(second.currentVersion()).isEqualTo(first.currentVersion()).isNotEqualTo("empty");
     JdbcTemplate app =
         new JdbcTemplate(
             new DriverManagerDataSource(

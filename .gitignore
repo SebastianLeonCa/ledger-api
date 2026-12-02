@@ -24,3 +24,6 @@ load-tests/results/*.json
 
 # jqwik guarda aquí las semillas de los fallos para reproducirlos
 .jqwik-database
+
+# Secretos de producción generados localmente (scripts/generate-prod-secrets.sh)
+.env.render

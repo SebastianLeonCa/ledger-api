@@ -1,16 +1,18 @@
 # Deploy
 
-Production runs on **Fly.io** (API), **Neon** (Postgres 16) and **Upstash** (Redis with TLS), all in
-São Paulo. Every push to `main` that passes CI is deployed by the `deploy` job in
+Production runs on free tiers that don't ask for a credit card: **Render** (API, Docker),
+**Neon** (Postgres 16) and **Upstash** (Redis with TLS), all in US East. Metrics go to **Grafana
+Cloud**. Every push to `main` that passes CI triggers a deploy from the `deploy` job in
 `.github/workflows/ci.yml`.
 
 ```mermaid
 flowchart LR
-  dev[push to main] --> ci[CI: ./mvnw verify]
-  ci --> deploy[flyctl deploy]
-  deploy --> release["release_command: migrate<br/>(Flyway, owner role)"]
-  release -->|ok| rolling[rolling update of the API]
-  release -->|fails| keep[previous version keeps running]
+  push[push to main] --> ci[CI: ./mvnw verify]
+  ci -->|deploy hook| render[Render builds the image]
+  render --> start["container: migrate (Flyway, owner role)<br/>then start the API"]
+  start -->|"/health UP"| live[new version live]
+  start -->|migration or startup fails| keep[previous version keeps running]
+  live -.->|OTLP push| grafana[Grafana Cloud]
 ```
 
 ## How it works
@@ -18,63 +20,75 @@ flowchart LR
 | Concern | Where |
 | --- | --- |
 | Image | `Dockerfile` (multi-stage, non-root). Entrypoint: no args → API, `migrate` → Flyway only |
-| Migrations | `fly.toml` → `release_command = "migrate"` runs `MigrateMain` with the **owner** role before the new version starts |
+| Migrations | Render's free plan has no pre-deploy step, so `RUN_MIGRATIONS_ON_START=true` runs `MigrateMain` (owner role) before the API starts. If it fails, the container never becomes healthy and Render keeps the previous version |
 | App database user | `ledger_app`, created by migration V6; no UPDATE/DELETE on the ledger or the audit log |
-| Secrets | Fly secrets only (`scripts/fly-set-secrets.sh`); nothing in the repo or the image |
-| HTTPS | Fly terminates TLS (`force_https`); `server.forward-headers-strategy` lets the app see HTTPS (HSTS) and the client IP (rate limits) |
-| Health | `GET /health` (public), used by Fly health checks |
-| Metrics | `/actuator/prometheus` on internal port 9091, scraped by Fly's managed Prometheus; not exposed publicly |
-| Logs | JSON (ECS) with `requestId` on every line: `fly logs` |
+| Secrets | Render environment variables (`sync: false` in `render.yaml`); nothing in the repo or the image |
+| HTTPS | Render terminates TLS; `server.forward-headers-strategy` lets the app see HTTPS (HSTS) and the client IP (rate limits) |
+| Health | `GET /health` (public), used by Render's health check |
+| Metrics | pushed every 30 s to Grafana Cloud over OTLP; `/actuator/prometheus` stays on internal port 9091 |
+| Logs | JSON (ECS) with `requestId` on every line, in the Render dashboard |
+| Deploys | `autoDeploy: false`: only CI triggers deploys, after the tests pass |
+
+## Free tier limits
+
+- **Render**: 512 MB RAM and 0.1 CPU. The service sleeps after 15 minutes without traffic, and the
+  first request after that takes about a minute (container start + JVM). The JVM runs with
+  `-XX:TieredStopAtLevel=1` to start faster on that CPU, at the cost of peak throughput. The load
+  test numbers in `docs/performance.md` come from a 2-CPU container, not from this instance.
+- **Neon / Upstash**: the free plans are enough for the demo. Never add a payment method to Upstash:
+  it moves all free databases to the paid plan.
 
 ## First-time setup
 
-These steps need your accounts, so they are not automated.
+These steps need your accounts. If any signup asks for a credit card, stop: the plan assumes none.
 
-1. **Fly.io**: install the CLI and log in.
-   ```bash
-   brew install flyctl
-   fly auth login
-   fly apps create sebastianleon-ledger-api   # if taken, change `app` in fly.toml
-   ```
-2. **Neon**: create a project in region *AWS São Paulo (sa-east-1)*, Postgres 16. Copy the host,
-   database name, and the owner role and password (`neondb_owner`; it has `CREATEROLE`, which
-   migration V6 needs to create `ledger_app`).
-3. **Upstash**: create a Redis database in *sa-east-1* with TLS enabled. Copy the endpoint and password.
-4. **Secrets**: generates fresh production keys (not the dev ones) without writing them to disk.
+1. **Neon** (<https://neon.com>): create a project in **AWS US East 1 (N. Virginia)**, Postgres 16.
+   Copy the host, database name, and the owner role and password (`neondb_owner`; it has
+   `CREATEROLE`, which migration V6 needs to create `ledger_app`).
+2. **Upstash** (<https://upstash.com>): create a Redis database in **us-east-1** with TLS. Copy the
+   endpoint and password.
+3. **Production secrets**: fresh keys (not the dev ones), written to `.env.render` (git-ignored,
+   readable only by you).
    ```bash
    NEON_HOST=... NEON_DB=neondb NEON_OWNER_USER=neondb_owner NEON_OWNER_PASSWORD=... \
    UPSTASH_HOST=... UPSTASH_PASSWORD=... \
-   ./scripts/fly-set-secrets.sh
+   ./scripts/generate-prod-secrets.sh
    ```
-5. **First deploy** (runs the migrations, then starts the API):
+4. **Render** (<https://render.com>, sign up with GitHub): *New → Blueprint*, pick this repository.
+   Render reads `render.yaml` and asks for the `sync: false` values: paste them from `.env.render`
+   (leave the three `OTLP_*` empty for now). Create the service and wait for the first deploy, then:
    ```bash
-   fly deploy
-   curl https://sebastianleon-ledger-api.fly.dev/health
-   open https://sebastianleon-ledger-api.fly.dev/swagger-ui.html
+   rm .env.render
+   curl https://sebastianleon-ledger-api.onrender.com/health
+   open https://sebastianleon-ledger-api.onrender.com/swagger-ui.html
    ```
-6. **Continuous deployment**: give GitHub a deploy-only token.
+   If the name is taken, Render adds a suffix to the URL: update it in `README.md` and `docs/api.http`.
+5. **Continuous deployment**: in Render, *Settings → Deploy Hook*, copy the URL (it is a secret), then:
    ```bash
-   fly tokens create deploy --app sebastianleon-ledger-api -x 8760h | gh secret set FLY_API_TOKEN
+   gh secret set RENDER_DEPLOY_HOOK_URL   # paste the URL when asked
    ```
    Until this secret exists, the `deploy` job skips itself with a notice instead of failing.
-7. **Dashboard**: open *Metrics* in the Fly dashboard (Grafana at fly-metrics.net). Useful queries:
-   - Throughput: `sum(rate(transfers_total{app="sebastianleon-ledger-api"}[5m]))`
+6. **Metrics (optional)**: create a free Grafana Cloud stack (<https://grafana.com>). In *Connections
+   → OpenTelemetry (OTLP)* generate a token and note the OTLP endpoint and instance ID. In Render set:
+   - `OTLP_METRICS_ENABLED=true`
+   - `OTLP_METRICS_URL=<endpoint>/v1/metrics` (e.g. `https://otlp-gateway-prod-us-east-0.grafana.net/otlp/v1/metrics`)
+   - `OTLP_AUTHORIZATION=Basic <base64 of instanceId:token>`, built with
+     `printf '%s' "<instanceId>:<token>" | base64`
+
+   Useful dashboard queries:
+   - Throughput: `sum(rate(transfers_total[5m]))`
    - Failures by reason: `sum by (reason) (rate(transfers_failed_total[5m]))`
-   - Latency p95: `histogram_quantile(0.95, sum by (le) (rate(transfer_duration_seconds_bucket[5m])))`
+   - Transfer p95: `histogram_quantile(0.95, sum by (le) (rate(transfer_duration_seconds_bucket[5m])))`
    - HTTP p95: `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))`
 
 ## Operations
 
-| Task | Command |
+| Task | How |
 | --- | --- |
-| Logs | `fly logs` |
-| Restrict browser origins | `fly secrets set CORS_ALLOWED_ORIGINS=https://my-frontend.example` |
-| Rotate keys | rerun `scripts/fly-set-secrets.sh` (invalidates sessions and api_client secrets) |
-| Roll back | `fly releases` then `fly deploy --image <previous image>` (migrations are forward-only) |
+| Logs | Render dashboard → *Logs* (JSON, search by `requestId`) |
+| Restrict browser origins | set `CORS_ALLOWED_ORIGINS=https://my-frontend.example` in Render |
+| Rotate keys | rerun `scripts/generate-prod-secrets.sh` and update the variables (invalidates sessions and api_client secrets) |
+| Roll back | Render dashboard → *Events* → redeploy a previous deploy (migrations are forward-only) |
 
-## Cost and limits
-
-The VM is `shared-cpu-1x` with 512 MB and stops when idle (`auto_stop_machines`), so the first
-request after a while takes a few seconds (machine start + JVM). Neon and Upstash free tiers are
-enough for the demo. The owner database credentials are Fly secrets visible to every machine of the
-app; the API itself connects only as `ledger_app`.
+The owner database credentials are environment variables of the same service because migrations
+run in the container; the API itself connects only as `ledger_app`.

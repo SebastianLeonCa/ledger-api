@@ -16,6 +16,7 @@ import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.ledger.TransferService.TransferCommand;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Constructor;
 import java.time.Clock;
 import java.time.Instant;
@@ -184,7 +185,14 @@ class LedgerPropertiesTest {
             new DepositProperties(100_000_000),
             audit,
             clock);
-    transfers = new TransferService(locker, journal, currencies, audit, clock);
+    transfers =
+        new TransferService(
+            locker,
+            journal,
+            currencies,
+            audit,
+            new TransferMetrics(new SimpleMeterRegistry()),
+            clock);
   }
 
   /** La cuenta de sistema solo la crea la migración; aquí la armamos por reflexión. */

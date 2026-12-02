@@ -6,6 +6,7 @@ import com.sebastianleon.ledger.auth.dto.RefreshTokenRequest;
 import com.sebastianleon.ledger.auth.dto.RegisterRequest;
 import com.sebastianleon.ledger.auth.dto.TokenResponse;
 import com.sebastianleon.ledger.auth.dto.UserResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@SecurityRequirements // públicos: no requieren token
 class AuthController {
 
   private final AuthService authService;

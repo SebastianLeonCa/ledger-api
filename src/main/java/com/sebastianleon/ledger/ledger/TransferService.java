@@ -8,6 +8,7 @@ import com.sebastianleon.ledger.audit.AuditPublisher;
 import com.sebastianleon.ledger.common.error.ApiException;
 import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.common.money.Money;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -25,6 +26,7 @@ public class TransferService {
   private final JournalEntryRepository entries;
   private final SupportedCurrencies currencies;
   private final AuditPublisher audit;
+  private final TransferMetrics metrics;
   private final Clock clock;
 
   TransferService(
@@ -32,11 +34,13 @@ public class TransferService {
       JournalEntryRepository entries,
       SupportedCurrencies currencies,
       AuditPublisher audit,
+      TransferMetrics metrics,
       Clock clock) {
     this.locker = locker;
     this.entries = entries;
     this.currencies = currencies;
     this.audit = audit;
+    this.metrics = metrics;
     this.clock = clock;
   }
 
@@ -46,6 +50,20 @@ public class TransferService {
    */
   @Transactional
   public TransferResult transfer(UUID userId, TransferCommand command) {
+    Timer.Sample sample = Timer.start();
+    try {
+      TransferResult result = execute(userId, command);
+      metrics.recordCompletedOnCommit();
+      return result;
+    } catch (ApiException e) {
+      metrics.recordFailure(e.errorCode().name());
+      throw e;
+    } finally {
+      sample.stop(metrics.duration());
+    }
+  }
+
+  private TransferResult execute(UUID userId, TransferCommand command) {
     if (command.fromAccountId().equals(command.toAccountId())) {
       throw new ApiException(ErrorCode.SAME_ACCOUNT, "Source and destination must differ");
     }

@@ -18,6 +18,7 @@ import com.sebastianleon.ledger.common.error.ErrorCode;
 import com.sebastianleon.ledger.common.money.Money;
 import com.sebastianleon.ledger.ledger.TransferService.TransferCommand;
 import com.sebastianleon.ledger.ledger.TransferService.TransferResult;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -55,6 +56,7 @@ class TransferServiceTest {
             entries,
             new SupportedCurrencies(new AccountProperties(List.of("PEN", "USD"))),
             audit,
+            new TransferMetrics(new SimpleMeterRegistry()),
             Clock.fixed(NOW, ZoneOffset.UTC));
   }
 

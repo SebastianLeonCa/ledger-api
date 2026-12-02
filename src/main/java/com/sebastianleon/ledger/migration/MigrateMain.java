@@ -2,6 +2,7 @@ package com.sebastianleon.ledger.migration;
 
 import java.util.Map;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.output.MigrateResult;
 
 /**
@@ -16,27 +17,34 @@ public final class MigrateMain {
   private MigrateMain() {}
 
   public static void main(String[] args) {
-    MigrateResult result = migrate(System.getenv());
+    Outcome outcome = migrate(System.getenv());
     System.out.printf(
         "Flyway: %d migration(s) applied, schema at version %s%n",
-        result.migrationsExecuted, result.targetSchemaVersion);
+        outcome.applied(), outcome.currentVersion());
   }
 
   /** Separado de main() para poder testearlo sin variables de entorno reales. */
-  static MigrateResult migrate(Map<String, String> env) {
-    return Flyway.configure()
-        .dataSource(
-            required(env, "DB_URL"),
-            required(env, "DB_OWNER_USERNAME"),
-            required(env, "DB_OWNER_PASSWORD"))
-        .locations("classpath:db/migration")
-        .placeholders(
-            Map.of(
-                "app_db_user", required(env, "DB_APP_USERNAME"),
-                "app_db_password", required(env, "DB_APP_PASSWORD")))
-        .load()
-        .migrate();
+  static Outcome migrate(Map<String, String> env) {
+    Flyway flyway =
+        Flyway.configure()
+            .dataSource(
+                required(env, "DB_URL"),
+                required(env, "DB_OWNER_USERNAME"),
+                required(env, "DB_OWNER_PASSWORD"))
+            .locations("classpath:db/migration")
+            .placeholders(
+                Map.of(
+                    "app_db_user", required(env, "DB_APP_USERNAME"),
+                    "app_db_password", required(env, "DB_APP_PASSWORD")))
+            .load();
+    MigrateResult result = flyway.migrate();
+    // La versión actual sale de info(): MigrateResult la deja en null si no había nada que aplicar.
+    MigrationInfo current = flyway.info().current();
+    return new Outcome(
+        result.migrationsExecuted, current == null ? "empty" : current.getVersion().getVersion());
   }
+
+  record Outcome(int applied, String currentVersion) {}
 
   private static String required(Map<String, String> env, String name) {
     String value = env.get(name);

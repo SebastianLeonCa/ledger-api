@@ -82,7 +82,6 @@ class AuditIT {
             "LOGIN_SUCCEEDED",
             "DEPOSIT_COMPLETED",
             "TRANSFER_COMPLETED");
-    // La escritura es asíncrona (después del commit): esperamos a que lleguen.
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(actions(userId)).containsAll(expected));

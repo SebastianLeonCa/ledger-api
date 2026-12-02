@@ -17,7 +17,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Punto único para auditar: completa IP, User-Agent y por dónde llegó el request (JWT o api_client)
- * y publica el evento. Quién lo guarda es {@link AuditEventListener}, después del commit.
+ * y publica el evento. Quién lo guarda es {@link AuditEventListener}, dentro de la transacción.
  */
 @Component
 public class AuditPublisher {

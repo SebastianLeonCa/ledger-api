@@ -4,12 +4,10 @@ spring:
     url: ${DB_URL}
     username: ${DB_APP_USERNAME}
     password: ${DB_APP_PASSWORD}
+  # Las migraciones corren ANTES del deploy, en un paso aparte con el rol dueño (MigrateMain).
+  # La app solo usa el rol restringido: no necesita poder crear ni alterar tablas.
   flyway:
-    user: ${DB_OWNER_USERNAME}
-    password: ${DB_OWNER_PASSWORD}
-    placeholders:
-      app_db_user: ${DB_APP_USERNAME}
-      app_db_password: ${DB_APP_PASSWORD}
+    enabled: false
   data:
     redis:
       host: ${REDIS_HOST}
@@ -24,3 +22,19 @@ ledger:
     private-key: ${JWT_PRIVATE_KEY}
   hmac:
     encryption-key: ${HMAC_SECRET_ENCRYPTION_KEY}
+
+# Actuator en un puerto interno: /actuator/prometheus no queda expuesto a internet (solo lo lee el
+# scraper de métricas de la plataforma). /health sigue público en el puerto principal.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9091}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
+# Logs en JSON (formato ECS), una línea por evento, con el requestId del MDC.
+logging:
+  structured:
+    format:
+      console: ecs

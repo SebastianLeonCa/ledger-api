@@ -9,6 +9,7 @@ import com.sebastianleon.ledger.ledger.dto.TransferResponse;
 import com.sebastianleon.ledger.security.CurrentUser;
 import com.sebastianleon.ledger.security.idempotency.IdempotencyKey;
 import com.sebastianleon.ledger.security.idempotency.IdempotencyService;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -27,6 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 class LedgerController {
+
+  private static final String IDEMPOTENCY_DOC =
+      "Unique per operation (e.g. a UUID). Retrying with the same key returns the stored response.";
 
   private final DepositService depositService;
   private final TransferService transferService;
@@ -50,9 +54,11 @@ class LedgerController {
   /** La respuesta sale de IdempotencyService: la misma en el primer intento y en los reintentos. */
   @PostMapping("/accounts/{accountId}/deposits")
   ResponseEntity<String> deposit(
-      Authentication authentication,
-      HttpServletRequest http,
-      @RequestHeader(value = IdempotencyKey.HEADER, required = false) String idempotencyKey,
+      @Parameter(hidden = true) Authentication authentication,
+      @Parameter(hidden = true) HttpServletRequest http,
+      @Parameter(description = IDEMPOTENCY_DOC, required = true, example = "8f14e45f-ceea-4672")
+          @RequestHeader(value = IdempotencyKey.HEADER, required = false)
+          String idempotencyKey,
       @PathVariable UUID accountId,
       @Valid @RequestBody DepositRequest request) {
     UUID userId = CurrentUser.id(authentication);
@@ -73,10 +79,14 @@ class LedgerController {
 
   @PostMapping("/transfers")
   ResponseEntity<String> transfer(
-      Authentication authentication,
-      HttpServletRequest http,
-      @RequestHeader(value = IdempotencyKey.HEADER, required = false) String idempotencyKey,
-      @RequestHeader(value = StepUpPolicy.HEADER, required = false) String totpCode,
+      @Parameter(hidden = true) Authentication authentication,
+      @Parameter(hidden = true) HttpServletRequest http,
+      @Parameter(description = IDEMPOTENCY_DOC, required = true, example = "8f14e45f-ceea-4672")
+          @RequestHeader(value = IdempotencyKey.HEADER, required = false)
+          String idempotencyKey,
+      @Parameter(description = "6-digit TOTP code; required for transfers above 1,000.00")
+          @RequestHeader(value = StepUpPolicy.HEADER, required = false)
+          String totpCode,
       @Valid @RequestBody TransferRequest request) {
     UUID userId = CurrentUser.id(authentication);
     // El step-up va DENTRO de la operación idempotente: un reintento de una transferencia ya hecha

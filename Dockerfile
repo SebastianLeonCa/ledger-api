@@ -20,7 +20,10 @@ COPY --from=build /workspace/target/extracted/dependencies/ ./
 COPY --from=build /workspace/target/extracted/spring-boot-loader/ ./
 COPY --from=build /workspace/target/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/target/extracted/application/ ./
+COPY --chmod=755 scripts/docker-entrypoint.sh ./docker-entrypoint.sh
 USER app
-EXPOSE 8080
+# 8080: API público. 9091: actuator (métricas), solo dentro de la red interna.
+EXPOSE 8080 9091
 ENV SPRING_PROFILES_ACTIVE=prod
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+# Sin argumentos: el API. Con "migrate": las migraciones de Flyway y termina.
+ENTRYPOINT ["./docker-entrypoint.sh"]

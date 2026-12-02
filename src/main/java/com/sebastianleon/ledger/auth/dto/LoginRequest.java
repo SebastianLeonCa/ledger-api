@@ -1,8 +1,11 @@
 package com.sebastianleon.ledger.auth.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
-public record LoginRequest(@NotBlank String email, @NotBlank String password) {
+public record LoginRequest(
+    @Schema(example = "demo@ledger-api.dev") @NotBlank String email,
+    @Schema(example = "demo-password-2027") @NotBlank String password) {
 
   @Override
   public String toString() {

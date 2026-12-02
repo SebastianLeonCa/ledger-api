@@ -1,0 +1,45 @@
+# Fly.io: https://fly.io/docs/reference/configuration/
+# Los secretos (DB, Redis, claves) NO van aquí: se cargan con scripts/fly-set-secrets.sh.
+app = "sebastianleon-ledger-api"
+# São Paulo: la región más cercana a Lima. Neon (aws-sa-east-1) y Upstash (sa-east-1) en la misma.
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # Antes de cambiar de versión corre las migraciones (entrypoint "migrate" → MigrateMain).
+  # Si fallan, el deploy se cancela y sigue la versión anterior.
+  release_command = "migrate"
+  strategy = "rolling"
+
+[env]
+  SPRING_PROFILES_ACTIVE = "prod"
+  LEDGER_DEMO_ENABLED = "true"
+  # VM de 512 MB: dejamos margen fuera del heap (metaspace, threads) para que no la mate el OOM.
+  JAVA_OPTS = "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Se apaga sin tráfico (costo ~0); el primer request después de un rato tarda unos segundos.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "15s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+# Prometheus gestionado de Fly lee las métricas por la red interna; el puerto 9091 no es público.
+[metrics]
+  port = 9091
+  path = "/actuator/prometheus"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

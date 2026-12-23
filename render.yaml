@@ -25,6 +25,11 @@ services:
         value: "true"
       - key: LEDGER_DEMO_ENABLED
         value: "true"
+      # IP real del cliente: Render está detrás de Cloudflare, que escribe CF-Connecting-IP en
+      # cada request y rechaza (403) los que traen uno falso. X-Forwarded-For en cambio conserva lo
+      # que mande el cliente, así que no sirve para el rate limit ni para el audit log.
+      - key: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
+        value: cf-connecting-ip
       # 512 MB y 0,1 CPU: heap moderado, GC simple y JIT de nivel 1 para arrancar más rápido.
       - key: JAVA_OPTS
         value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"

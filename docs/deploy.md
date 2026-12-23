@@ -23,7 +23,8 @@ flowchart LR
 | Migrations | Render's free plan has no pre-deploy step, so `RUN_MIGRATIONS_ON_START=true` runs `MigrateMain` (owner role) before the API starts. If it fails, the container never becomes healthy and Render keeps the previous version |
 | App database user | `ledger_app`, created by migration V6; no UPDATE/DELETE on the ledger or the audit log |
 | Secrets | Render environment variables (`sync: false` in `render.yaml`); nothing in the repo or the image |
-| HTTPS | Render terminates TLS; `server.forward-headers-strategy` lets the app see HTTPS (HSTS) and the client IP (rate limits) |
+| HTTPS | Render terminates TLS; `server.forward-headers-strategy` lets the app see HTTPS (HSTS) |
+| Client IP | Render sits behind Cloudflare. The app reads `CF-Connecting-IP` (`SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER`), which Cloudflare sets on every request and rejects with 403 when a client sends its own. `X-Forwarded-For` keeps client-supplied values, so using it would let anyone fake their IP; without the setting, the app saw a different Cloudflare edge IP per request and the per-IP login limit didn't work |
 | Health | `GET /health` (public), used by Render's health check |
 | Metrics | pushed every 30 s to Grafana Cloud over OTLP; `/actuator/prometheus` stays on internal port 9091 |
 | Logs | JSON (ECS) with `requestId` on every line, in the Render dashboard |
@@ -55,11 +56,15 @@ These steps need your accounts. If any signup asks for a credit card, stop: the 
    ./scripts/generate-prod-secrets.sh
    ```
 4. **Render** (<https://render.com>, sign up with GitHub): *New → Blueprint*, pick this repository.
-   Render reads `render.yaml` and asks for the `sync: false` values: paste them from `.env.render`
-   (leave the three `OTLP_*` empty for now). Create the service and wait for the first deploy, then:
+   Render reads `render.yaml` and asks for the `sync: false` values: paste them from `.env.render`.
+   Set `OTLP_METRICS_ENABLED=false` and `none` for the other two `OTLP_*` (don't leave them empty).
+   If Render answers "You don't have permission to deploy Blueprints in this workspace", retrying
+   worked for us; otherwise create a *Web Service* by hand with the same settings (Docker, branch
+   `main`, region Virginia, Free, health check `/health`, auto-deploy off) and the variables from
+   `render.yaml` plus `.env.render` (*Add from .env*). Wait for the first deploy, then:
    ```bash
    rm .env.render
-   curl https://sebastianleon-ledger-api.onrender.com/health
+   curl https://sebastianleon-ledger-api.onrender.com/health   # the first request after idle can take ~1 min
    open https://sebastianleon-ledger-api.onrender.com/swagger-ui.html
    ```
    If the name is taken, Render adds a suffix to the URL: update it in `README.md` and `docs/api.http`.

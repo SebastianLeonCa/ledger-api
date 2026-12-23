@@ -32,6 +32,12 @@ management:
     web:
       exposure:
         include: health,prometheus
+  # Buckets de latencia para los requests HTTP: sin ellos solo se envían conteo y suma, y no se
+  # puede calcular p95/p99 por endpoint en Grafana.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   # Push de métricas a Grafana Cloud (OTLP). Desactivado hasta configurar la URL y el token.
   otlp:
     metrics:

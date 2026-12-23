@@ -73,18 +73,20 @@ These steps need your accounts. If any signup asks for a credit card, stop: the 
    gh secret set RENDER_DEPLOY_HOOK_URL   # paste the URL when asked
    ```
    Until this secret exists, the `deploy` job skips itself with a notice instead of failing.
-6. **Metrics (optional)**: create a free Grafana Cloud stack (<https://grafana.com>). In *Connections
-   → OpenTelemetry (OTLP)* generate a token and note the OTLP endpoint and instance ID. In Render set:
+6. **Metrics (optional)**: create a free Grafana Cloud account and stack in a US East region
+   (<https://grafana.com>). In *Connections → OpenTelemetry (OTLP)* click *Generate now* for a
+   token; the page shows `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`. In Render set:
    - `OTLP_METRICS_ENABLED=true`
-   - `OTLP_METRICS_URL=<endpoint>/v1/metrics` (e.g. `https://otlp-gateway-prod-us-east-0.grafana.net/otlp/v1/metrics`)
-   - `OTLP_AUTHORIZATION=Basic <base64 of instanceId:token>`, built with
-     `printf '%s' "<instanceId>:<token>" | base64`
+   - `OTLP_METRICS_URL=<OTEL_EXPORTER_OTLP_ENDPOINT>/v1/metrics`
+     (e.g. `https://otlp-gateway-prod-us-east-0.grafana.net/otlp/v1/metrics`)
+   - `OTLP_AUTHORIZATION=Basic <base64>`: the part of `OTEL_EXPORTER_OTLP_HEADERS` after
+     `Authorization=`, with `%20` replaced by a normal space. It is `base64("<instanceId>:<token>")`.
 
-   Useful dashboard queries:
-   - Throughput: `sum(rate(transfers_total[5m]))`
-   - Failures by reason: `sum by (reason) (rate(transfers_failed_total[5m]))`
-   - Transfer p95: `histogram_quantile(0.95, sum by (le) (rate(transfer_duration_seconds_bucket[5m])))`
-   - HTTP p95: `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))`
+   Then import the dashboard: *Dashboards → New → Import*, upload
+   [`docs/grafana/ledger-api-dashboard.json`](grafana/ledger-api-dashboard.json) and pick the
+   stack's Prometheus data source (`grafanacloud-…-prom`). Panels: transfers/s, rejected transfers by
+   reason, transfer p50/p95/p99, HTTP p95 per endpoint, requests by status, 5xx rate, JVM heap and
+   HikariCP connections. Metrics arrive every 30 s; panels fill in after a few minutes of traffic.
 
 ## Operations
 

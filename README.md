@@ -89,6 +89,14 @@ docker compose up -d postgres redis
 
 Found and fixed under load: an audit log dropping 43% of events, and a sequential scan on `accounts` (23.1 ms → 0.031 ms at 100k accounts with a new index). HikariCP pool sizes 5/10/20 were measured; 10 performed best. Details: [docs/performance.md](docs/performance.md).
 
+## Observability
+
+Production metrics in Grafana Cloud (pushed over OTLP), from the importable dashboard in [`docs/grafana/`](docs/grafana/ledger-api-dashboard.json): committed vs rejected transfers, rejections by error code, transfer latency p50/p95/p99, HTTP p95 per endpoint, 5xx rate and JVM heap. Login and register take seconds on purpose: BCrypt cost 12 on the free instance's 0.1 CPU.
+
+![Grafana dashboard for ledger-api in production](docs/images/grafana-dashboard.png)
+
+Every log line is JSON with the request's `X-Request-Id`, so a client-reported id leads straight to the matching logs.
+
 ## Tests
 
 ```bash
